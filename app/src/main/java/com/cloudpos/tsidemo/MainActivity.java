@@ -17,6 +17,11 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.cloudpos.DeviceException;
+import com.cloudpos.POSTerminal;
+import com.cloudpos.TerminalSpec;
+import com.cloudpos.advance.ext.POSTerminalAdvance;
+import com.cloudpos.advance.ext.system.location.ILocationDevice;
 import com.cloudpos.tsidemo.aidl.GlobalAidlRequest;
 import com.cloudpos.tsidemo.util.LogUtil;
 import com.google.gson.GsonBuilder;
@@ -37,8 +42,10 @@ public class MainActivity extends Activity implements OnReadCardListener {
     private static final String TAG = "TSIDemo";
     private static final String AIDL_PACKAGE = "com.wizarpos.opc";
     private static final String AIDL_ACTION = "com.wizarpos.payment.aidl.pay";
+
     // 服务相关
     private IPaymentPay paymentService;
+    private ILocationDevice locationDevice;
     private ServiceConnection connection;
     private boolean isServiceBound = false;
 
@@ -69,12 +76,17 @@ public class MainActivity extends Activity implements OnReadCardListener {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        if(locationDevice == null){
+            locationDevice =
+                    POSTerminalAdvance.getInstance().getSystemDevice().getLocationManager();
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         reBindService();
+
     }
 
     private void reBindService() {
@@ -132,6 +144,9 @@ public class MainActivity extends Activity implements OnReadCardListener {
             // 提交 IO 任务，模拟 withContext(Dispatchers.IO)
             ioExecutor.submit(() -> {
                 try {
+                    if(!locationDevice.isOpened())
+                        locationDevice.open(this);
+                    LogUtil.Companion.d(TAG, " Latitude : " + locationDevice.getLocation().getLatitude() + ", Longitude : " + locationDevice.getLocation().getLongitude());
                     // 实际业务逻辑（原 withContext 块内的内容）
                     LogUtil.Companion.d(TAG, "==>doTrans==>");
                     LogUtil.Companion.d(TAG, "==>cancel:" + cancel + "==>");
@@ -184,6 +199,8 @@ public class MainActivity extends Activity implements OnReadCardListener {
                         LogUtil.Companion.e("exception", "" + e);
                         isProcessing = false;
                     }
+                } catch (DeviceException e) {
+                    e.printStackTrace();
                 } finally {
                     // 模拟外部协程的 finally 块
                     isProcessing = false;

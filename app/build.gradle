@@ -41,7 +41,7 @@ android {
 }
 
 dependencies {
-
+    implementation fileTree(dir: "libs", include: ["*.aar"])
     implementation libs.appcompat
     implementation libs.material
     implementation libs.activity
